@@ -1,6 +1,8 @@
 import argparse
 import numpy as np
 import os
+import signal
+import sys
 from pytesdaq.utils import arg_utils
 from pytesdaq.utils import run_log
 from pytesdaq.sequencer.iv_didv import IV_dIdV
@@ -175,5 +177,11 @@ if __name__ == "__main__":
                             sequencer_file=sequencer_file, setup_file=setup_file,
                             sequencer_pickle_file=pickle_file,
                             verbose=False)
+
+        # terminal closed / kill: exit normally so that the
+        # sequencer cleanup (TES bias source off) is done
+        for sig in (signal.SIGTERM, signal.SIGHUP):
+            signal.signal(sig, lambda *args: sys.exit(1))
+
         sequencer.run()
 

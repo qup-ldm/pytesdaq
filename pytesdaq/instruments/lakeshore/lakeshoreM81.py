@@ -1001,6 +1001,11 @@ class LakeshoreM81():
         self._inst.get_source_module(slot).set_enable_state(state)
         self._debug_print('S' + str(slot) + ' output = ' + str(state))
 
+    def turn_off_output(self, source=1):
+        """ Output off: level set to 0, then output disabled """
+        self.set_offset(0, source=source)
+        self.set_generator_onoff('off', source=source)
+
     def get_generator_onoff(self, source=1):
         """ Return 'on' or 'off' """
         module = self._inst.get_source_module(self._sg_slot(source))

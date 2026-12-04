@@ -294,6 +294,61 @@ class Control:
         return True
 
 
+    def set_tes_bias_source_off(self, detector_channels=None):
+        """
+        Turn off the TES bias source and signal generator,
+        whichever instruments are configured:
+          1. TES bias of "detector_channels" set to 0
+          2. output disabled, for instruments with an output
+             switch (driver "turn_off_output()")
+        Never raises.
+
+        Returns:
+           bool (True if everything succeeded)
+        """
+
+        if self._dummy_mode:
+            print('INFO: Turning off TES bias source')
+            return True
+
+        ok = True
+
+        # 1. TES bias to 0
+        if (detector_channels is not None
+            and self._tes_controller_inst is not None):
+            for channel in detector_channels:
+                try:
+                    if self.set_tes_bias(
+                            0, unit='uA',
+                            detector_channel=channel) is False:
+                        ok = False
+                except Exception as e:
+                    print(f'WARNING: Unable to set TES bias to 0 '
+                          f'({channel}): {e}')
+                    ok = False
+
+        # 2. output off (TES bias source and signal generator
+        #    may be the same instrument)
+        insts = list()
+        for inst in (self._tes_controller_inst,
+                     self._signal_generator_inst):
+            if inst is not None and not any(inst is x for x in insts):
+                insts.append(inst)
+
+        for inst in insts:
+            turn_off = getattr(inst, 'turn_off_output', None)
+            if turn_off is None:
+                continue
+            try:
+                turn_off()
+            except Exception as e:
+                print(f'WARNING: Unable to turn off '
+                      f'{type(inst).__name__} output: {e}')
+                ok = False
+
+        return ok
+
+
     def ramp_tes_bias(self, bias, unit=None,
                       ramp_step=None, ramp_step_time=0.1,
                       from_bias=None,

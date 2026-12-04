@@ -52,6 +52,10 @@ class IV_dIdV(Sequencer):
         self._squid_reset_end = False
         self._squid_reset_wait = 0.5
 
+        # TES bias source turned off when the sequencer is done,
+        # canceled or deleted (True = nothing to turn off)
+        self._bias_source_off = True
+
         # TES bias ramp (soft transition between bias points)
         # set in _configure() from "iv_didv" configuration
         self._tes_bias_ramp_step = None
@@ -95,22 +99,55 @@ class IV_dIdV(Sequencer):
             setup_file=self._setup_file,
             dummy_mode=self._dummy_mode
         )
-        
-        # ------------
-        # Rp/Rn
-        # ------------
+        self._bias_source_off = False
 
-        if self._enable_rp or  self._enable_rn:
-            self._run_rp_rn()
-        
-        # ------------
-        # IV/dIdV sweep
-        # ------------
-        if self._enable_iv or self._enable_didv:
-            self._run_iv_didv()
+        try:
 
+            # ------------
+            # Rp/Rn
+            # ------------
+
+            if self._enable_rp or  self._enable_rn:
+                self._run_rp_rn()
+
+            # ------------
+            # IV/dIdV sweep
+            # ------------
+            if self._enable_iv or self._enable_didv:
+                self._run_iv_didv()
+
+        finally:
+            # done, canceled (Ctrl-C) or error:
+            # TES bias source off
+            self._turn_off_bias_source()
 
         print('INFO: Sequencer done!')
+
+
+    def _turn_off_bias_source(self):
+        """
+        Turn off TES bias source / signal generator (once)
+        """
+        if getattr(self, '_bias_source_off', True):
+            return
+        inst = getattr(self, '_instruments_inst', None)
+        if inst is None:
+            return
+        self._bias_source_off = True
+        print('INFO: Turning off TES bias source!')
+        if not inst.set_tes_bias_source_off(
+                detector_channels=self._detector_channels):
+            print('WARNING: TES bias source may NOT be off!')
+
+
+    def __del__(self):
+        """
+        Object cleanup: TES bias source off
+        """
+        try:
+            self._turn_off_bias_source()
+        except Exception:
+            pass
 
 
     def _run_iv_didv(self):
@@ -427,6 +464,14 @@ class IV_dIdV(Sequencer):
                 
             nb_steps = len(tes_bias_vect)
             istep = 0
+
+            # log the bias points before starting the IV measurement
+            if self._enable_iv and self._enable_tes_bias_sweep:
+                bias_points = ', '.join(
+                    f'{float(bias):g}' for bias in tes_bias_vect)
+                print(f'INFO: IV sweep TES bias points '
+                      f'({nb_steps} steps) [{tes_bias_unit}]: '
+                      f'{bias_points}')
 
          
             # Instantiate DAQ

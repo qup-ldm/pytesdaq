@@ -340,6 +340,11 @@ class RigolDG800Pro(InstrumentComm):
             state = 1 if output_onoff.lower() == 'on' else 0
         self.write(f'OUTP{source} {state}')
 
+    def turn_off_output(self, source=1):
+        """Output off: offset set to 0, then output disabled."""
+        self.set_offset(0, source=source)
+        self.set_generator_onoff('off', source=source)
+
     def get_generator_onoff(self, source=1):
         """Return True if output is enabled."""
         return int(self.query(f'OUTP{source}?')) == 1

@@ -49,6 +49,13 @@ class Keithley2400(InstrumentComm):
         self.write('OUTPUT OFF')
 
 
+    def turn_off_output(self):
+        """
+        Output off (same interface as the other bias sources)
+        """
+        self.disable_output()
+
+
     def get_source(self):
         """
         Get source 'current' or 'voltage'
